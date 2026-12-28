@@ -2,7 +2,7 @@
 
 A pickleball paddle rack for a shared tablet. Players join the queue, see who's next, and enter their own results.
 
-**Version 0.1.** The whole app is one file, `index.html`. The queue rules are the same as [Virtual Paddle Rack v1.6](https://github.com/cespartero/virtualpaddlerack).
+**Version 0.2.** The whole app is one file, `index.html`. The queue rules are the same as [Virtual Paddle Rack v1.6](https://github.com/cespartero/virtualpaddlerack).
 
 ## Put it online with GitHub Pages
 

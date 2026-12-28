@@ -76,11 +76,18 @@ h3{font-size:18px;line-height:24px}
 .court .more{width:44px;padding:0;margin-right:-6px;background:transparent;color:var(--muted);display:grid;place-items:center}
 .court .more.txt{width:auto;padding:0 6px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-weight:400}
 .court .body{grid-column:1/-1;align-self:stretch;min-width:0;display:flex;flex-direction:column;gap:6px}
-.names{flex:1;display:flex;flex-direction:column;justify-content:center;font-weight:600;font-size:var(--nm);line-height:1.4;overflow-wrap:anywhere}
-.names .vs{color:var(--muted);font-weight:400}
+.names{flex:1;display:flex;flex-direction:column;justify-content:center;font-weight:600;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+/* Player names: fitNames() in the script sets each line's size so the names fill the tile. */
+.fit{flex:1;contain:size;min-height:72px;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:center;font-weight:600;font-size:17px;overflow:hidden}
+.fit .tm{white-space:nowrap}
+.fit .tm.wrap{white-space:normal;overflow-wrap:anywhere}
+.fit .vs{flex:none;height:26px;color:var(--muted);font-size:17px;line-height:26px;font-weight:400;text-align:center}
+.fit.tight .vs{height:18px;font-size:15px;line-height:18px}
+.fit.boxed{border:2px solid var(--mark);border-radius:10px;padding:0 8px}
 .names.boxed{border:2px solid var(--mark);border-radius:10px;padding:0 10px}
 .wins{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.wins button{flex:1;max-height:76px;min-height:46px;padding:4px 10px;text-align:left;background:transparent;border:2px solid var(--mark);border-radius:10px;font-size:var(--nm);line-height:1.25;overflow-wrap:anywhere}
+.wins button{flex:1;min-height:46px;padding:2px 8px;display:flex;background:transparent;border:2px solid var(--mark);border-radius:10px}
+.wins .fit{min-height:0;align-self:stretch}
 .send{flex:1;min-height:52px;background:transparent;border:2px dashed var(--mark);color:var(--mark);border-radius:10px}
 .last{font-size:14px;line-height:18px;text-align:center;overflow-wrap:anywhere}
 .opts{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
@@ -205,6 +212,10 @@ td.lost{color:var(--muted)}
   .court .body{grid-column:2;grid-row:1/3;flex-direction:row;align-items:center;gap:8px}
   .court .more{grid-column:3;grid-row:1/3;margin:0}
   .names{font-size:15px!important;line-height:21px}
+  .fit{contain:none;min-height:0;font-size:16px;line-height:20px}
+  .fit .tm{white-space:normal}
+  .fit .vs{height:16px;font-size:13px;line-height:16px}
+  .wins .fit{text-align:center;line-height:18px}
   .wins,.opts{flex-direction:row}
   .wins button,.opts button{flex:1;min-width:0;font-size:15px;line-height:18px;min-height:48px;padding:0 6px;text-align:center}
   .send{min-height:48px}
@@ -267,7 +278,7 @@ td.lost{color:var(--muted)}
 <script>
 (() => {
   "use strict";
-  const VERSION = "0.1";
+  const VERSION = "0.2";
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -689,9 +700,36 @@ td.lost{color:var(--muted)}
       : `${can > 1 ? btn("fill", "", fill, "alt") : ""}${btn("send", free[0].num, `Send to court ${free[0].num}`, "main")}`;
     return `<div class="who"><b>Next up</b>${who}</div><div class="btns">${act}</div>`;
   }
+  const teamHtml = (ids) => `<div class="tm">${names(ids)}</div>`;
+  // Makes the names as big as each tile allows. Always one team per line, with "vs" between them.
+  // Both teams on a court share a size, unless one is so long that it has to wrap.
+  const ruler = document.createElement("canvas").getContext("2d"), SMALLEST = 16;
+  const widthAt1 = (t) => { ruler.font = "600 100px Inter, system-ui, sans-serif"; return ruler.measureText(t).width / 100; };
+  function fitNames() {
+    const phone = innerWidth < 600;
+    const plan = [...$("courts").querySelectorAll(".fit")].map((f) => {
+      const lines = [...f.querySelectorAll(".tm")], st = getComputedStyle(f);
+      const w = f.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 2, tight = f.clientHeight < 110;
+      f.classList.toggle("tight", tight);
+      const space = f.clientHeight - (lines.length > 1 ? (tight ? 18 : 26) : 0), tall = space / lines.length;
+      const sized = lines.map((x) => ({ x, size: Math.min(tall / 1.2, 72, w / widthAt1(x.textContent)) }));
+      const long = sized.filter((l) => l.size < SMALLEST).length;
+      if (long === 1) sized.forEach((l) => { if (l.size >= SMALLEST) l.size = Math.max(14, Math.min(l.size, (space - 2.4 * SMALLEST) / 1.2)); l.wrap = l.size < SMALLEST && w / widthAt1(l.x.textContent) < SMALLEST; });
+      else sized.forEach((l) => { l.wrap = l.size < SMALLEST; });
+      return sized;
+    });
+    plan.forEach((lines) => {
+      const fine = lines.filter((l) => !l.wrap), size = Math.min(...fine.map((l) => l.size));
+      lines.forEach((l) => {
+        const wrap = l.wrap;
+        l.x.classList.toggle("wrap", wrap);
+        l.x.style.cssText = phone ? "" : `font-size:${(wrap ? SMALLEST : size).toFixed(1)}px;line-height:1.2`;
+      });
+    });
+  }
   function courtHtml(s, c, now) {
     const n = c.num, menu = ui.menu === n, ending = !!c.teamA && ui.ending === n && !menu, choosing = ui.panel && ui.panel.t === "choose" && ui.panel.num === n;
-    const teams = (cls = "") => `<div class="names ${cls}"><div>${names(c.teamA)}</div><div><span class="vs">vs</span> ${names(c.teamB)}</div></div>`;
+    const teams = (cls = "") => `<div class="fit ${cls}">${teamHtml(c.teamA)}<div class="vs">vs</div>${teamHtml(c.teamB)}</div>`;
     let note = "Free", body, more = btn("more", n, '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg>', "more", `aria-label="More options for court ${n}" aria-expanded="${menu}"`);
     if (c.teamA) note = `<span data-clock="${n}">${clock(c, now)}</span>`;
     if (menu) {
@@ -702,7 +740,7 @@ td.lost{color:var(--muted)}
       more = btn("more", n, "Close", "more txt");
     } else if (ending) {
       if (scoring()) { note = "Entering score"; body = teams("boxed"); }
-      else { note = "Who won?"; body = `<div class="wins">${btn("win", n + ":A", names(c.teamA))}${btn("win", n + ":B", names(c.teamB))}</div>`; }
+      else { note = "Who won?"; body = `<div class="wins">${btn("win", n + ":A", `<span class="fit">${teamHtml(c.teamA)}</span>`)}${btn("win", n + ":B", `<span class="fit">${teamHtml(c.teamB)}</span>`)}</div>`; }
       more = btn("back", "", "Back", "more txt");
     } else if (c.teamA) body = teams() + btn("end", n, "End<span class='w'> match</span>", "", `aria-label="End match on court ${n}"`);
     else if (choosing) { note = "Choosing"; body = `<div class="names boxed" style="text-align:center;font-size:16px">Pick players from the list</div>`; }
@@ -843,9 +881,9 @@ td.lost{color:var(--muted)}
     if (!onBoard) { draw($("view"), VIEWS[ui.view](s, now)); return; }
     draw($("hero"), heroHtml(s));
     const box = $("courts"), n = live ? s.session.courts.length : 1, cols = n === 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
-    box.style.setProperty("--cols", cols); box.style.setProperty("--nm", (n <= 4 ? 24 : n <= 8 ? 20 : 17) - (innerWidth < 1150 ? (n <= 4 ? 2 : n <= 8 ? 4 : 1) : 0) + "px");
+    box.style.setProperty("--cols", cols);
     const html = live ? s.session.courts.map((c) => courtHtml(s, c, now)).join("") : summaryHtml(s);
-    draw(box, html);
+    draw(box, html); fitNames();
     const sitting = waiting(s).length - eligible(s).length;
     $("waiting").textContent = `${eligible(s).length} waiting${sitting ? `, ${sitting} out` : ""}`;
     const prev = live ? [] : previousNames(s);
@@ -987,6 +1025,7 @@ td.lost{color:var(--muted)}
   }, 1000);
 
   render(); wake.sync();
+  if (document.fonts) document.fonts.load("600 20px Inter").then(render, () => {});
 })();
 </script>
 </body>
